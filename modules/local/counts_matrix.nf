@@ -13,8 +13,8 @@ process COUNTS_MATRIX {
 
     // Use Singularity container or pull from Docker container for R packages (linux/amd64) if singularity profile is enabled
     container "${(workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container)
-        ? 'oras://community.wave.seqera.io/library/fs_r-data.table_r-dplyr_r-optparse_pruned:0fc408d57bb6defb'
-        : 'community.wave.seqera.io/library/fs_r-data.table_r-dplyr_r-optparse_pruned:9b6d347f66410c32'}"
+        ? 'oras://community.wave.seqera.io/library/r-data.table_r-dplyr_r-fs_r-optparse_pruned:6ba8b80223e4f23d'
+        : 'community.wave.seqera.io/library/r-data.table_r-dplyr_r-fs_r-optparse_pruned:ff9f96364a8a2b50'}"
 
     input:
     files: List<Path>
