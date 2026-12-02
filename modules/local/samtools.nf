@@ -78,7 +78,9 @@ process SAMTOOLS_STATS {
     script:
     """
 	# Cat all bam files from same barcode together
-	samtools cat ${files.join(' ')} -o "${barcode}_aligned_sorted.bam"
+    ${ files.size() == 1
+	    ? "ln -s ${files[0]} ${barcode}_aligned_sorted.bam"
+	    : "samtools cat ${files.join(' ')} -o ${barcode}_aligned_sorted.bam" }
 
 	# Counts the number of alignments for each FLAG type
 	samtools stats --threads ${task.cpus - 1} "${barcode}_aligned_sorted.bam" > "${barcode}_stats.txt"
