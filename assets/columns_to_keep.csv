@@ -57,7 +57,7 @@ cdr3_aa,TRUE
 fwr4,
 fwr4_aa,TRUE
 junction,
-junction_aa,TRUE
+junction_aa,FALSE
 junction_length,
 junction_aa_length,
 v_score,

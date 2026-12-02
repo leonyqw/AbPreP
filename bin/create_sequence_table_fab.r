@@ -6,7 +6,8 @@
 ## LOAD LIBRARIES                             ##
 ################################################
 
-library(readr)
+# library(readr)
+library(data.table)
 library(tidyr)
 library(dplyr)
 library(stringr)
@@ -24,11 +25,14 @@ option_list <- list(
 
 opt <- parse_args(OptionParser(option_list = option_list))
 cols_keep_path  <- opt$keep_cols
-files  <- opt$input
+files_path  <- opt$input
 
 ################################################
-## READ IN FILES.                             ##
+## CREATE COUNTS MATRIX                       ##
 ################################################
+
+# cols_keep_path <- "/home/users/allstaff/wang.leo/antibody_projects/leon_phd/preprocessing/assets/columns_to_keep.csv"
+# files_path <- "/home/users/allstaff/wang.leo/antibody_projects/leon_phd/preprocessing/results/riot/best"
 
 # Get list of column names to keep
 columns_to_keep_df <- read_csv(cols_keep_path)
@@ -36,31 +40,54 @@ columns_to_keep <- columns_to_keep_df |>
   filter(flag_keep) |>
   select(variable)
 
-################################################
-## CREATE COUNTS MATRIX                       ##
-################################################
+read_chain <- function(chain, files_path) {
+  files <- list.files(files_path, pattern = paste0("_", chain, "\\.csv$"), full.names = TRUE)
+  
+  # Create counts table
+  full_table <- rbindlist(lapply(files, function(file) {
+    
+    # Read in each file as a table
+    file_data <- fread(file, select = columns_to_keep, na.strings = c("", "NA"))
+    
+    # Get sample name as column
+    file_data[, sample := sub(paste0("_annot_", chain, "\\.csv$"), "", basename(file))]
+    file_data
+  }))
 
-# Combine all heavy chain sequence files together, and keep only required variables
-H_chains <- read_csv(
-  dir_ls(
-    path = files,
-    glob = "*_heavy.csv"),
-  col_select = any_of(columns_to_keep[[1]]), 
-  id = "sample") |>
-  distinct(sequence_header, .keep_all = TRUE) |>
-  # remove path from sample
-  mutate(sample = str_replace_all(basename(sample), "(_\\d+)?_annot_heavy\\.csv", ""))
+  # Set values as booleans
+  full_table[, productive := as.logical(productive)]
+  full_table[, complete_vdj := as.logical(complete_vdj)]
+  
+  # Keep only unique rows by sequence header (remove duplicates)
+  unique(full_table, by = "sequence_header")
+}
 
-# Combine all light chain sequences files together, and keep only required variables
-L_chains <- read_csv(
-  dir_ls(
-    path = files,
-    glob = "*_light.csv"),
-  col_select = any_of(columns_to_keep[[1]]),
-  id = "sample") |>
-  distinct(sequence_header, .keep_all = TRUE) |>
-  # remove path from sample
-  mutate(sample = str_replace_all(basename(sample), "(_\\d+)?_annot_light\\.csv", ""))
+H_chains <- read_chain("heavy")
+L_chains <- read_chain("light")
+
+###########
+
+# # Combine all heavy chain sequence files together, and keep only required variables
+# H_chains <- read_csv(
+#   dir_ls(
+#     path = files,
+#     glob = "*_heavy.csv"),
+#   col_select = any_of(columns_to_keep[[1]]), 
+#   id = "sample") |>
+#   distinct(sequence_header, .keep_all = TRUE) |>
+#   # remove path from sample
+#   mutate(sample = str_replace_all(basename(sample), "(_\\d+)?_annot_heavy\\.csv", ""))
+# 
+# # Combine all light chain sequences files together, and keep only required variables
+# L_chains <- read_csv(
+#   dir_ls(
+#     path = files,
+#     glob = "*_light.csv"),
+#   col_select = any_of(columns_to_keep[[1]]),
+#   id = "sample") |>
+#   distinct(sequence_header, .keep_all = TRUE) |>
+#   # remove path from sample
+#   mutate(sample = str_replace_all(basename(sample), "(_\\d+)?_annot_light\\.csv", ""))
 
 # combine the H and L chains
 both_chains <- full_join(H_chains, L_chains, by = "sequence_header", 
