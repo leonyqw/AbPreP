@@ -24,7 +24,7 @@ process RUN_MATCHBOX {
     label "process_high"
 
     // Use Singularity container or pull from Docker container if singularity profile is enabled
-    container 'ghcr.io/jakob-schuster/matchbox:v0.4.2'
+    container 'ghcr.io/jakob-schuster/matchbox@sha256:538827824df927704748aa35e4bc2e483484694f21245bc22f70f365d4b0fda9'
 
     input:
     record(
