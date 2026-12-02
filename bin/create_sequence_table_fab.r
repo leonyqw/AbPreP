@@ -41,6 +41,7 @@ columns_to_keep <- columns_to_keep_df |>
   filter(flag_keep) |>
   select(variable)
 
+# Declare function to read in all files for a given chain (heavy or light)
 read_chain <- function(chain, files_path) {
   files <- list.files(files_path, pattern = paste0("_", chain, "\\.csv$"), full.names = TRUE)
   
@@ -63,8 +64,9 @@ read_chain <- function(chain, files_path) {
   unique(full_table, by = "sequence_header")
 }
 
-H_chains <- read_chain("heavy")
-L_chains <- read_chain("light")
+# Read in heavy and light chain files
+H_chains <- read_chain("heavy", files_path)
+L_chains <- read_chain("light", files_path)
 
 ###########
 
