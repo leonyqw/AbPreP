@@ -13,6 +13,7 @@ library(dplyr)
 library(stringr)
 library(optparse)
 library(fs)
+library(readr)
 
 ################################################
 ## PARSE COMMAND-LINE PARAMETERS              ##

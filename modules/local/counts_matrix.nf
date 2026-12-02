@@ -9,12 +9,12 @@ process COUNTS_MATRIX {
     label "process_high_memory"
 
     // Enable conda and install R packages if conda profile is set
-    conda params.enable_conda ? "conda-forge::r-tidyr conda-forge::r-dplyr conda-forge::r-stringr conda-forge::r-optparse conda-forge::r-fs" : null
+    conda params.enable_conda ? "conda-forge::r-tidyr conda-forge::r-dplyr conda-forge::r-stringr conda-forge::r-optparse conda-forge::r-fs conda-forge::r-readr" : null
 
     // Use Singularity container or pull from Docker container for R packages (linux/amd64) if singularity profile is enabled
     container "${(workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container)
-        ? 'oras://community.wave.seqera.io/library/r-data.table_r-dplyr_r-fs_r-optparse_pruned:6ba8b80223e4f23d'
-        : 'community.wave.seqera.io/library/r-data.table_r-dplyr_r-fs_r-optparse_pruned:ff9f96364a8a2b50'}"
+        ? 'oras://community.wave.seqera.io/library/r-data.table_r-dplyr_r-fs_r-optparse_pruned:31d82dc137b9269b'
+        : 'community.wave.seqera.io/library/r-data.table_r-dplyr_r-fs_r-optparse_pruned:6270250c141a65eb'}"
 
     input:
     files: List<Path>
