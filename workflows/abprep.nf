@@ -34,6 +34,7 @@ workflow ABPREP {
     multiqc_config: Path
     logo: Path
     num_reads: Integer
+    run_matchbox_all: Boolean
 
     main:
     // Parse samplesheet and get samples
@@ -65,6 +66,29 @@ workflow ABPREP {
     // Merge split sample files together and get stats
     sam_stats_out = SAMTOOLS_STATS(sam_merged_ch)
 
+    // Extract heavy and light chain pairs from the reads on the best match
+    matchbox_out_best = MATCHBOX_BEST(
+        ch_sample_split,
+        matchbox_parameters,
+        matchbox_script,
+        "all-best",
+        nanobody,
+    )
+    // Group matchbox counts stats per sample and cat stats together
+    matchbox_stats_best_ch = matchbox_out_best
+        .map { sample -> tuple(sample.barcode, sample.matchbox_stats) }
+        .groupBy()
+        .map { barcode, bag -> record(barcode: barcode, files: bag.toList()) }
+    matchbox_stats_best_cat_out = CAT_MATCHBOX_STATS_2(matchbox_stats_best_ch)
+
+    // Annotate heavy and light chain sequences
+    riot_best_out = RIOT_BEST(matchbox_out_best)
+    // Concatenate heavy (and light chains) per barcode from riot outputs
+    riot_best_cat_out = CAT_RIOT_2(nanobody, riot_best_out.collect())
+
+    // Run only if run matchbox all mode is true
+    if (run_matchbox_all) {
+    
     // Extract heavy and light chain pairs from the reads
     // Match and output all
     matchbox_out_all = MATCHBOX_ALL(
@@ -81,28 +105,11 @@ workflow ABPREP {
         .map { barcode, bag -> record(barcode: barcode, files: bag.toList()) }
     matchbox_stats_all_cat_out = CAT_MATCHBOX_STATS_1(matchbox_stats_all_ch)
 
-    // Match and output only the best match
-    matchbox_out_best = MATCHBOX_BEST(
-        ch_sample_split,
-        matchbox_parameters,
-        matchbox_script,
-        "all-best",
-        nanobody,
-    )
-    // Group matchbox counts stats per sample and cat stats together
-    matchbox_stats_best_ch = matchbox_out_best
-        .map { sample -> tuple(sample.barcode, sample.matchbox_stats) }
-        .groupBy()
-        .map { barcode, bag -> record(barcode: barcode, files: bag.toList()) }
-    matchbox_stats_best_cat_out = CAT_MATCHBOX_STATS_2(matchbox_stats_best_ch)
-
     // Annotate heavy and light chain sequences
     riot_all_out = RIOT_ALL(matchbox_out_all)
-    riot_best_out = RIOT_BEST(matchbox_out_best)
-
     // Concatenate heavy (and light chains) per barcode from riot outputs
     riot_all_cat_out = CAT_RIOT_1(nanobody, riot_all_out.collect())
-    riot_best_cat_out = CAT_RIOT_2(nanobody, riot_best_out.collect())
+    }
 
     // Collect all files for MultiQC report
     ch_multiqc_files = channel.empty()
@@ -111,7 +118,7 @@ workflow ABPREP {
         .mix(matchbox_stats_best_cat_out.map { files -> files.file })
         .mix(riot_best_cat_out.heavy_chain.map { chain -> chain.file })
 
-    if (params.nanobody) {
+    if (nanobody) {
         ch_multiqc_files = ch_multiqc_files.toList()
     }
     else {
@@ -131,7 +138,7 @@ workflow ABPREP {
     def ch_riot_cols_keep = file("${projectDir}/assets/columns_to_keep.csv", checkIfExists: true)
     riot_files = riot_best_out
         .flatMap { sample ->
-            params.nanobody ? [sample.heavy_chain] : [sample.heavy_chain, sample.light_chain]
+            nanobody ? [sample.heavy_chain] : [sample.heavy_chain, sample.light_chain]
         }
         .toList()
     counts_matrix = COUNTS_MATRIX(riot_files, ch_riot_cols_keep, nanobody)
@@ -154,24 +161,30 @@ workflow ABPREP {
         output.file
     }
     matchbox_files_best = matchbox_out_best.map { output ->
-        params.nanobody
+        nanobody
             ? tuple(output.heavy_chain)
             : tuple(output.heavy_chain, output.light_chain)
     }
-    matchbox_stats_all  = matchbox_stats_all_cat_out.map { output ->
+    matchbox_stats_all  = run_matchbox_all 
+    ? matchbox_stats_all_cat_out.map { output ->
         output.file
     }
-    matchbox_files_all  = matchbox_out_all.map { output ->
-        params.nanobody
+    : channel.empty()
+    matchbox_files_all  = run_matchbox_all 
+    ? matchbox_out_all.map { output ->
+        nanobody
             ? tuple(output.heavy_chain)
             : tuple(output.heavy_chain, output.light_chain)
     }
-    riot_files_best     = params.nanobody
+    : channel.empty()
+    riot_files_best     = nanobody
         ? riot_best_cat_out.heavy_chain.map { chain -> chain.file }
         : riot_best_cat_out.heavy_chain.map { chain -> chain.file }.mix(riot_best_cat_out.light_chain.map { chain -> chain.file })
-    riot_files_all      = params.nanobody
+    riot_files_all      = run_matchbox_all ? 
+    nanobody
         ? riot_all_cat_out.heavy_chain.map { chain -> chain.file }
         : riot_all_cat_out.heavy_chain.map { chain -> chain.file }.mix(riot_all_cat_out.light_chain.map { chain -> chain.file })
+    : channel.empty()
     multiqc_report      = multiqc_out
     counts_matrix       = counts_matrix
 }

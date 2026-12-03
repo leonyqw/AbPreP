@@ -26,6 +26,7 @@ params {
     multiqc_config: Path
     logo: Path
     num_reads: Integer
+    run_matchbox_all: Boolean
 }
 
 workflow {
@@ -68,6 +69,7 @@ workflow {
         params.multiqc_config,
         params.logo,
         params.num_reads,
+        params.run_matchbox_all,
     )
 
     publish:
@@ -78,10 +80,10 @@ workflow {
     read_lengths        = abprep.read_lengths
     matchbox_stats_best = abprep.matchbox_stats_best
     matchbox_files_best = abprep.matchbox_files_best
-    matchbox_stats_all  = abprep.matchbox_stats_all
-    matchbox_files_all  = abprep.matchbox_files_all
+    matchbox_stats_all  = params.run_matchbox_all ? abprep.matchbox_stats_all : channel.empty()
+    matchbox_files_all  = params.run_matchbox_all ? abprep.matchbox_files_all : channel.empty()
     riot_files_best     = abprep.riot_files_best
-    riot_files_all      = abprep.riot_files_all
+    riot_files_all      = params.run_matchbox_all ? abprep.riot_files_all : channel.empty()
     multiqc_report      = abprep.multiqc_report
     counts_matrix       = abprep.counts_matrix
 
