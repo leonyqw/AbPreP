@@ -6,13 +6,8 @@
 ## LOAD LIBRARIES                             ##
 ################################################
 
-# library(readr)
 library(data.table)
-library(tidyr)
-library(dplyr)
-library(stringr)
 library(optparse)
-library(fs)
 library(readr)
 
 ################################################
@@ -31,9 +26,6 @@ files_path  <- opt$input
 ################################################
 ## CREATE COUNTS MATRIX                       ##
 ################################################
-
-# cols_keep_path <- "/home/users/allstaff/wang.leo/antibody_projects/leon_phd/preprocessing/assets/columns_to_keep.csv"
-# files_path <- "/home/users/allstaff/wang.leo/antibody_projects/leon_phd/preprocessing/results/riot/best"
 
 # Get list of column names to keep
 columns_to_keep_df <- read_csv(cols_keep_path)
@@ -68,54 +60,34 @@ read_chain <- function(chain, files_path) {
 H_chains <- read_chain("heavy", files_path)
 L_chains <- read_chain("light", files_path)
 
-###########
+# combine the H and L chains into one table
+counts_matrix <- merge(H_chains, L_chains,
+                     by = "sequence_header",
+                     all.x = TRUE,                 # keep every heavy chain
+                     sort = FALSE,                 # skip sorting by sequence_header
+                     suffixes = c("_H", "_L"))
 
-# # Combine all heavy chain sequence files together, and keep only required variables
-# H_chains <- read_csv(
-#   dir_ls(
-#     path = files,
-#     glob = "*_heavy.csv"),
-#   col_select = any_of(columns_to_keep[[1]]), 
-#   id = "sample") |>
-#   distinct(sequence_header, .keep_all = TRUE) |>
-#   # remove path from sample
-#   mutate(sample = str_replace_all(basename(sample), "(_\\d+)?_annot_heavy\\.csv", ""))
-# 
-# # Combine all light chain sequences files together, and keep only required variables
-# L_chains <- read_csv(
-#   dir_ls(
-#     path = files,
-#     glob = "*_light.csv"),
-#   col_select = any_of(columns_to_keep[[1]]),
-#   id = "sample") |>
-#   distinct(sequence_header, .keep_all = TRUE) |>
-#   # remove path from sample
-#   mutate(sample = str_replace_all(basename(sample), "(_\\d+)?_annot_light\\.csv", ""))
+# Update sample column name and order
+setnames(counts_matrix, "sample_H", "sample")
+counts_matrix[, sample_L := NULL]
+setcolorder(counts_matrix, "sample")
 
-# combine the H and L chains
-both_chains <- full_join(H_chains, L_chains, by = "sequence_header", 
-                         suffix = c("_H", "_L"), 
-                         relationship = "one-to-one") |>
-  mutate(sample = sample_H) |>
-  select(-c(sample_H, sample_L)) |>
-  filter(!is.na(sample)) |> 
-  relocate(sample)
+# Get list of columns to keep and drop
+drop <- c("sequence_header", "productive_H", "productive_L",
+          "complete_vdj_H", "complete_vdj_L")
+keep <- setdiff(names(counts_matrix), drop)
 
-# create the per sequence clone table of only productive sequences
-both_chains |>
-# collapse into clones
-  filter(productive_H & productive_L) |>
-  filter(cdr3_aa_H != cdr3_aa_L) |> # Remove sequences where HCDR3 & LCDR3 are the same
-  select(-c(sequence_header, productive_H, productive_L, complete_vdj_H, complete_vdj_L)) |> 
-  count(across(everything()), name = "count") |> 
-  # summarise(
-    # count = n(),
-    # .by = any_of(colnames(both_chains))) |>
-  # group_by(sample) |>
-  # mutate(cpm = (count / sum(count)) * 1000000) |>  |> #Counts per million
-  # arrange(desc(cpm)) |>
-  write_csv("counts_matrix.csv")
-  
+# Create the per sequence clone table of only productive sequences
+counts_matrix <- counts_matrix[(productive_H & productive_L) &   # both chains productive
+                              (cdr3_aa_H != cdr3_aa_L),         # HCDR3 and LCDR3 differ
+                              ..keep]
+
+# Get counts for each unique clone
+counts_matrix <- counts_matrix[, .(count = .N), by = names(counts_matrix)]
+
+# Write output
+fwrite(counts_matrix, "counts_matrix.csv", na = "NA")
+
 ################################################
 ## R SESSION INFO                             ##
 ################################################
