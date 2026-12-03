@@ -7,6 +7,7 @@
 ################################################
 
 library(data.table)
+library(dplyr)
 library(optparse)
 library(readr)
 
