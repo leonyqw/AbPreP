@@ -29,16 +29,16 @@ process COUNTS_MATRIX {
     file("counts_matrix.csv")
 
     script:
-    if (nanobody) {
+    // if (nanobody) {
+    //     """
+    //     create_sequence_table_nano.r --input ./data --keep_cols ${columns_to_keep} --nanobdy
+    //     """
+    // }
+    // else {
         """
-        create_sequence_table_nano.r --input ./data --keep_cols ${columns_to_keep}
+        create_counts_matrix.r --input ./data --keep_cols ${columns_to_keep} --nanobody ${nanobody}
         """
-    }
-    else {
-        """
-        create_sequence_table_fab.r --input ./data --keep_cols ${columns_to_keep}
-        """
-    }
+    // }
 
     stub:
     """
